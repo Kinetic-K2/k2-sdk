@@ -54,6 +54,16 @@ export function buildTokenBalance(manifest: K2Manifest, asset: string, account: 
   };
 }
 
+export function buildTokenName(manifest: K2Manifest, asset: string): SorobanInvokeSpec {
+  const reserve = reserveForSymbol(manifest, asset);
+  return {
+    contractId: reserve.underlying,
+    functionName: "name",
+    args: [],
+    networkPassphrase: manifest.networkPassphrase
+  };
+}
+
 export function buildSuppliedBalance(manifest: K2Manifest, asset: string, account: string): SorobanInvokeSpec {
   const reserve = reserveForSymbol(manifest, asset);
   return {

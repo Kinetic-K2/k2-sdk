@@ -3,6 +3,7 @@ import {
   Address,
   Contract,
   Keypair,
+  StrKey,
   Transaction,
   TransactionBuilder,
   nativeToScVal,
@@ -14,7 +15,8 @@ import { type SorobanArg, type SorobanInvokeSpec } from "./builders.js";
 import { decodeContractError, type DecodedContractError } from "./errors.js";
 import { U128_MAX } from "./units.js";
 
-const DEFAULT_SOURCE_ACCOUNT = "GC4QMEH5CY5HAEZVC2XNTRV2XBPQWUX2WCV3ANU32HBFNCYIKWHGK7XQ";
+// Reads simulate with a placeholder source; the account never signs, pays, or needs to exist.
+const DEFAULT_READ_SOURCE = StrKey.encodeEd25519PublicKey(Buffer.alloc(32));
 const RPC_ATTEMPTS = 4;
 const RPC_RETRY_DELAY_MS = 500;
 const RPC_TIMEOUT_MS = 20_000;
@@ -186,7 +188,7 @@ export async function readContract<T = unknown>(config: K2RpcConfig, spec: Sorob
   try {
     return await withFallback(config, async (server) => {
       await throttleRead();
-      const source = await loadSourceAccount(server, config.sourceAccount ?? DEFAULT_SOURCE_ACCOUNT);
+      const source = new Account(config.sourceAccount ?? DEFAULT_READ_SOURCE, "0");
       const transaction = buildInvocation(config, source, spec);
       const simulation = await withRetry(() => server.simulateTransaction(transaction));
       if (rpc.Api.isSimulationError(simulation)) {

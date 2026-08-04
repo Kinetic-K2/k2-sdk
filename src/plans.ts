@@ -7,6 +7,7 @@ import {
   buildTokenAllowance,
   buildTokenApprove,
   buildTokenBalance,
+  buildTokenName,
   buildWithdraw,
   type SorobanInvokeSpec
 } from "./builders.js";
@@ -39,16 +40,10 @@ type AmountInput = {
   amount: string | "max";
 };
 
-const CLASSIC_ASSETS: Record<string, { code: string; issuer: string }> = {
-  USDC: {
-    code: "USDC",
-    issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
-  },
-  PYUSD: {
-    code: "PYUSD",
-    issuer: "GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5"
-  }
-};
+export function classicAssetFromTokenName(name: string): { code: string; issuer: string } | null {
+  const match = /^([A-Za-z0-9]{1,12}):(G[A-Z2-7]{55})$/.exec(name);
+  return match ? { code: match[1]!, issuer: match[2]! } : null;
+}
 
 function unsignedInteger(value: unknown, label: string): bigint {
   if (typeof value === "bigint" && value >= 0n) {
@@ -153,7 +148,8 @@ export async function planWithdraw(client: K2PlanningClient, input: AmountInput)
 
 export async function hasTrustline(client: K2ReadClient, account: string, symbol: string): Promise<boolean> {
   const reserve = reserveForSymbol(client.manifest, symbol);
-  const classicAsset = CLASSIC_ASSETS[reserve.symbol.toUpperCase()];
+  const name = await client.read<unknown>(buildTokenName(client.manifest, reserve.symbol));
+  const classicAsset = typeof name === "string" ? classicAssetFromTokenName(name) : null;
   if (!classicAsset) {
     return true;
   }

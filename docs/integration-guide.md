@@ -1,6 +1,6 @@
 # K2 integration guide
 
-The SDK targets K2 mainnet. Read operations need a funded public Stellar account as the simulation source. The default client includes a public source account. A transaction plan always uses the connected user's account.
+The SDK targets K2 mainnet. Read operations need no wallet, no signature, and no funded account. A transaction plan always uses the connected user's account.
 
 Install from GitHub:
 

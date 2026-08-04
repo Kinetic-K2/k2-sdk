@@ -12,9 +12,9 @@ K2 uses integer arithmetic on-chain. Do not use JavaScript floating-point number
 | USDC, XLM, PYUSD raw amount | `1e7` | `12500000` means 1.25 tokens |
 | SolvBTC raw amount | `1e8` | `125000000` means 1.25 tokens |
 | Reserve cap | Whole tokens | `100000` means 100,000 tokens |
-| Oracle price | `1e14` on mainnet | `250000000000000` means 2.5 base-currency units |
+| Oracle price | `10^decimals`, read from the oracle | with 14 decimals, `250000000000000` means 2.5 base-currency units |
 
-The oracle contract exposes its price precision. Current mainnet uses 14 decimals. Read the oracle configuration if you build direct oracle clients.
+The oracle contract exposes its price precision. Read the oracle's `decimals` at runtime if you build direct oracle clients. Do not hardcode a decimal count; it is contract configuration and can change with an oracle upgrade.
 
 ## Token amounts
 

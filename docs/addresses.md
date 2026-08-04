@@ -30,15 +30,26 @@ Use the [live mainnet manifest](https://app.k2lend.com/k2-mainnet-manifest.json)
 | PYUSD | `CCCRWH6Q3FNP3I2I57BDLM5AFAT7O6OF6GKQOC6SSJNDAVRZ57SPHGU2` | `CA7ELGRS4FNCYJPRZSNLF7NDD6VVOFZKFKMY56VVSG3RMNYTFQNNFUTD` | `CAVFE34MWBIXT4AOFXPTI7U7JTLPHKG4YWDDMRXVJOIZKG6HFJW3IHXV` | 7 |
 | SolvBTC | `CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN` | `CDDTJ7OZU2WZAEZNTUZWIRAE4EMP5CF63M3INFQWTLX4ENMYUFK6RCTX` | `CADGKVZKBNLPKFIWDWTRSQAPBWH77H2OPJIF3WGVL7VADVLCXDZ5CSNH` | 8 |
 
-## Current reserve parameters
+## Reserve parameters
 
-Caps use whole tokens on-chain. Convert a cap to smallest units only when you compare it with a raw token amount.
+LTV, liquidation threshold, liquidation bonus, reserve factor, supply caps, and borrow caps are operator-tunable protocol state. They can change at any time without an SDK release, so this repository does not list their values.
 
-| Symbol | LTV | Liquidation threshold | Liquidation bonus | Supply cap | Borrow cap |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| USDC | 80% | 85% | 5% | 125,000 | 100,000 |
-| XLM | 65% | 75% | 10% | 645,000 | 450,000 |
-| PYUSD | 80% | 85% | 5% | 125,000 | 100,000 |
-| SolvBTC | 70% | 75% | 10% | 3 | 2 |
+Read the current values from the chain:
 
-Parameter values above were read from the on-chain reserve bitmaps on 2026-08-04. They can change without an SDK release. `getMarkets()` returns the current values; the manifest's `params` block is advisory and can lag the chain.
+```ts
+import { K2Client } from "@kinetic-k2/sdk";
+
+const client = K2Client.mainnet();
+for (const market of await client.getMarkets()) {
+  console.log(
+    market.symbol,
+    market.ltvBps,
+    market.liquidationThresholdBps,
+    market.liquidationBonusBps,
+    market.supplyCapWholeTokens,
+    market.borrowCapWholeTokens,
+  );
+}
+```
+
+Caps use whole tokens. `getMarkets()` decodes the router's reserve configuration bitmap on every call. The manifest's `params` block is advisory and can lag the chain; never treat it or any written copy as current.
