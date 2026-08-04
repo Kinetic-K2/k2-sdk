@@ -35,11 +35,21 @@ function printSimulation(label: string, plan: K2TxPlan): Promise<boolean> {
 }
 
 const supplyPlan = await client.planSupply({ account, asset: "USDC", amount });
-await printSimulation("Supply", supplyPlan);
+const supplyOk = await printSimulation("Supply", supplyPlan);
+if (!supplyOk && supplyPlan.steps[0]?.kind === "approve") {
+  console.log(
+    "Expected in simulate-only mode: the approve step is only simulated, so the router call sees no allowance.",
+  );
+  console.log("--submit executes the approval first. See docs/integration-guide.md, Transaction model.");
+}
 
 if (!submit) {
   const position = await client.getPosition(account);
   console.log("Current position", position.accountData);
+  const usdcPosition = position.reserves.find((reserve) => reserve.symbol === "USDC");
+  if (!usdcPosition || usdcPosition.suppliedRaw === 0n) {
+    console.log("This account has no supplied USDC, so the withdraw simulation below fails.");
+  }
   const withdrawPlan = await client.planWithdraw({ account, asset: "USDC", amount: "max" });
   await printSimulation("Withdraw", withdrawPlan);
   console.log("SIMULATE-ONLY complete. Add --submit only when you intend to move real mainnet funds.");

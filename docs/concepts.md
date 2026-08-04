@@ -71,4 +71,4 @@ The incentives contract can add reward emissions for supply and borrow positions
 reward APY = emission per year × reward-token USD price ÷ eligible-side USD value × 100
 ```
 
-The v1 SDK does not include reward APY in `K2Market`. Current mainnet reward funding is zero. The SDK can still plan `claimRewards` calls, so integrations do not need a new signing design when emissions become active.
+The v1 SDK does not include reward APY in `K2Market`. Mainnet reward funding can be zero. The SDK can still plan `claimRewards` calls, so integrations do not need a new signing design when emissions become active.

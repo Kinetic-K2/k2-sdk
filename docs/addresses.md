@@ -36,9 +36,9 @@ Caps use whole tokens on-chain. Convert a cap to smallest units only when you co
 
 | Symbol | LTV | Liquidation threshold | Liquidation bonus | Supply cap | Borrow cap |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| USDC | 80% | 85% | 5% | 10,000,000 | 100,000 |
-| XLM | 65% | 75% | 10% | 100,000,000 | 450,000 |
-| PYUSD | 80% | 85% | 5% | 1,000,000 | 100,000 |
-| SolvBTC | 70% | 75% | 10% | 100 | 2 |
+| USDC | 80% | 85% | 5% | 125,000 | 100,000 |
+| XLM | 65% | 75% | 10% | 645,000 | 450,000 |
+| PYUSD | 80% | 85% | 5% | 125,000 | 100,000 |
+| SolvBTC | 70% | 75% | 10% | 3 | 2 |
 
-Read the reserve bitmap before each transaction review. The current values can change without an SDK release.
+Parameter values above were read from the on-chain reserve bitmaps on 2026-08-04. They can change without an SDK release. `getMarkets()` returns the current values; the manifest's `params` block is advisory and can lag the chain.

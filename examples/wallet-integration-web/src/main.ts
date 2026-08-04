@@ -85,7 +85,18 @@ supplyForm.addEventListener("submit", async (event) => {
       asset: assetInput.value,
       amount: amountInput.value
     });
-    actionStatus.textContent = `Approve ${plan.steps.length} transaction${plan.steps.length === 1 ? "" : "s"} in Freighter.`;
+    if (plan.steps.length === 1) {
+      const preview = await client.simulatePlan(plan, connectedAccount);
+      if (preview.failed) {
+        throw preview.failed.error;
+      }
+      actionStatus.textContent =
+        `supply: estimated fee ${preview.completed[0].simulation.estimatedFeeStroops} stroops. Approve in Freighter.`;
+    } else {
+      actionStatus.textContent =
+        `Approve ${plan.steps.length} transactions in Freighter: token approve, then supply. ` +
+        "The supply fee is estimated after the approval executes.";
+    }
     const result = await client.execute(plan, freighterSigner, connectedAccount);
     if (result.failed) {
       throw result.failed.error;

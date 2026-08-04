@@ -12,6 +12,19 @@ Install the SDK directly from GitHub. Version 0.1.0 is repository-only and is no
 npm install github:Kinetic-K2/k2-sdk @stellar/stellar-sdk
 ```
 
+While this repository is private, install over SSH with a granted key:
+
+```bash
+npm install git+ssh://git@github.com/Kinetic-K2/k2-sdk.git @stellar/stellar-sdk
+```
+
+pnpm blocks the build script of git-installed dependencies by default. Add this to the consuming project's `pnpm-workspace.yaml` before `pnpm install`:
+
+```yaml
+onlyBuiltDependencies:
+  - "@kinetic-k2/sdk"
+```
+
 ```ts
 import { K2Client } from "@kinetic-k2/sdk";
 

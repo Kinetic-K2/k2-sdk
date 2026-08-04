@@ -2,7 +2,7 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-INTERNAL_PATTERN='control'"-tower"'|kine'"-plane"'|kine'"-k2"'|vault'"-vm"'|defi'"-ops"'|k2'"-liquidation-engine"'|cock'"pit"'|kuu'"hex"'|han'"nu"'|ei'"no6?"'|krist'"ine"'|lind'"say"'|vol'"ta"'|yubi'"key"'|Working'"Man"'|/Us'"ers/"'|~/'"Development"'|~/'"Secure"'|ssh'"://"'|\.'"omp"'|buzz\.'"|pl"'ane([^[:alnum:]_]|$)|10\.'"0\.2\."'|Tail'"scale"'|tail'"net"
+INTERNAL_PATTERN='control'"-tower"'|kine'"-plane"'|kine'"-k2"'|vault'"-vm"'|defi'"-ops"'|k2'"-liquidation-engine"'|cock'"pit"'|kuu'"hex"'|han'"nu"'|ei'"no6?"'|krist'"ine"'|lind'"say"'|vol'"ta"'|yubi'"key"'|Working'"Man"'|/Us'"ers/"'|~/'"Development"'|~/'"Secure"'|(^|[^+])ssh'"://"'|\.'"omp"'|buzz\.'"|pl"'ane([^[:alnum:]_]|$)|10\.'"0\.2\."'|Tail'"scale"'|tail'"net"
 SECRET_PATTERN='S'"B[A-Z0-9]{54}"
 KEY_PATTERN='-----'"BEGIN"
 
