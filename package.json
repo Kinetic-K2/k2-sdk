@@ -1,0 +1,37 @@
+{
+  "name": "@kinetic-k2/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK and integration reference for the K2 lending protocol on Stellar",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "prepare": "npm run build"
+  },
+  "peerDependencies": {
+    "@stellar/stellar-sdk": "^15.0.0"
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "15.1.0",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.0",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.14.0",
+  "license": "Apache-2.0"
+}

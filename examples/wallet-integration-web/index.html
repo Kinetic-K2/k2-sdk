@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>K2 wallet integration example</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="eyebrow">K2 SDK example</p>
+          <h1>Wallet integration</h1>
+          <p>Live K2 mainnet market data and a Freighter-backed supply flow.</p>
+        </div>
+        <button id="connect" type="button">Connect Freighter</button>
+      </header>
+
+      <section aria-labelledby="markets-heading">
+        <h2 id="markets-heading">Markets</h2>
+        <p id="market-status" role="status">Loading live market data…</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reserve</th>
+                <th>Supply APY</th>
+                <th>Borrow APR</th>
+                <th>Utilization</th>
+                <th>Available</th>
+              </tr>
+            </thead>
+            <tbody id="markets"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="supply-heading">
+        <h2 id="supply-heading">Supply</h2>
+        <form id="supply-form">
+          <label>
+            Reserve
+            <select id="asset" name="asset">
+              <option>USDC</option>
+              <option>XLM</option>
+              <option>PYUSD</option>
+              <option>SolvBTC</option>
+            </select>
+          </label>
+          <label>
+            Amount
+            <input id="amount" name="amount" inputmode="decimal" value="1" required />
+          </label>
+          <button type="submit">Plan, sign, and supply</button>
+        </form>
+        <pre id="action-status" role="status">Connect Freighter to submit. Market reads need no wallet.</pre>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

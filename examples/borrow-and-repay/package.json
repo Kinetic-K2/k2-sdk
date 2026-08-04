@@ -1,0 +1,18 @@
+{
+  "name": "@kinetic-k2/example-borrow-and-repay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kinetic-k2/sdk": "workspace:*",
+    "@stellar/stellar-sdk": "15.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.0"
+  }
+}
