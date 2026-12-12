@@ -1,7 +1,7 @@
 import { type SorobanInvokeSpec } from "./builders.js";
 import { K2ConfigError } from "./errors.js";
 import { type K2Manifest, type K2ManifestReserve, reserveForSymbol } from "./manifest.js";
-import { rayToPercent } from "./units.js";
+import { RAY, rayToPercent } from "./units.js";
 
 export type K2ReadClient = {
   manifest: K2Manifest;
@@ -34,7 +34,8 @@ export type K2Market = {
   decimals: number;
   supplyApyPercent: number;
   borrowAprPercent: number;
-  utilizationBps: number;
+  utilizationBps: number | null;
+  supplierEarningsBps: number;
   ltvBps: number;
   liquidationThresholdBps: number;
   liquidationBonusBps: number;
@@ -42,7 +43,9 @@ export type K2Market = {
   borrowCapWholeTokens: bigint;
   totalSuppliedRaw: bigint;
   totalBorrowedRaw: bigint;
-  availableLiquidityRaw: bigint;
+  availableCashRaw: bigint | null;
+  reserveDeficitRaw: bigint | null;
+  rateModelLiquidityRaw: bigint | null;
   liquidityIndexRay: bigint;
   variableBorrowIndexRay: bigint;
   active: boolean;
@@ -98,6 +101,15 @@ function spec(manifest: K2Manifest, contractId: string, functionName: string, ar
   return { contractId, functionName, args, networkPassphrase: manifest.networkPassphrase };
 }
 
+async function optionalAmount(client: K2ReadClient, request: SorobanInvokeSpec): Promise<bigint | null> {
+  const value = await client.read(request).catch(() => null);
+  return value == null ? null : unsignedInteger(value, request.functionName);
+}
+
+function basisPoints(part: bigint, total: bigint): number {
+  return total === 0n ? 0 : Number((part * 10_000n + total / 2n) / total);
+}
+
 async function loadMarket(client: K2ReadClient, reserve: K2ManifestReserve, protocolPaused: boolean): Promise<K2Market> {
   const reserveData = await client.read<Record<string, unknown>>(spec(
     client.manifest,
@@ -112,33 +124,40 @@ async function loadMarket(client: K2ReadClient, reserve: K2ManifestReserve, prot
     );
   }
 
+  const liquidityIndexRay = unsignedInteger(
+    structField(reserveData, "liquidity_index", "liquidityIndex"),
+    `${reserve.symbol} liquidity index`
+  );
   const variableBorrowIndexRay = unsignedInteger(
-    await client.read(spec(
-      client.manifest,
-      client.manifest.contracts.router,
-      "get_current_var_borrow_idx",
-      [{ type: "address", value: reserve.underlying }]
-    )),
+    structField(reserveData, "variable_borrow_index", "variableBorrowIndex"),
     `${reserve.symbol} variable borrow index`
   );
-  const [totalSuppliedRaw, totalBorrowedRaw] = await Promise.all([
-    client.read(spec(client.manifest, reserve.aToken, "total_supply")),
+  const [scaledSupply, debt, availableCashRaw, reserveDeficitRaw] = await Promise.all([
+    client.read(spec(client.manifest, reserve.aToken, "scaled_total_supply")),
     client.read(spec(
       client.manifest,
       reserve.debtToken,
       "total_supply_with_index",
       [{ type: "u128", value: variableBorrowIndexRay.toString() }]
-    ))
-  ]).then(([supply, debt]) => [
-    unsignedInteger(supply, `${reserve.symbol} total supplied`),
-    unsignedInteger(debt, `${reserve.symbol} total borrowed`)
-  ] as const);
-
-  const availableLiquidityRaw = totalSuppliedRaw > totalBorrowedRaw ? totalSuppliedRaw - totalBorrowedRaw : 0n;
-  const utilization = totalSuppliedRaw === 0n
-    ? 0n
-    : (totalBorrowedRaw * 10_000n + totalSuppliedRaw / 2n) / totalSuppliedRaw;
-  const utilizationBps = Number(utilization > 10_000n ? 10_000n : utilization);
+    )),
+    optionalAmount(client, spec(client.manifest, reserve.underlying, "balance", [
+      { type: "address", value: reserve.aToken }
+    ])),
+    optionalAmount(client, spec(client.manifest, client.manifest.contracts.router, "get_reserve_deficit", [
+      { type: "address", value: reserve.underlying }
+    ]))
+  ]);
+  const indexedSupply = unsignedInteger(scaledSupply, `${reserve.symbol} scaled supply`) * liquidityIndexRay;
+  const totalSuppliedRaw = indexedSupply / RAY;
+  const rateSupply = (indexedSupply + RAY / 2n) / RAY;
+  const totalBorrowedRaw = unsignedInteger(debt, `${reserve.symbol} total borrowed`);
+  const earningBase = totalBorrowedRaw < rateSupply ? totalBorrowedRaw : rateSupply;
+  const supplierEarningsBps = basisPoints(earningBase, rateSupply);
+  const unused = rateSupply - earningBase;
+  const rateModelLiquidityRaw = reserveDeficitRaw === null ? null
+    : unused > reserveDeficitRaw ? unused - reserveDeficitRaw : 0n;
+  const utilizationBps = rateModelLiquidityRaw === null ? null
+    : basisPoints(totalBorrowedRaw, totalBorrowedRaw + rateModelLiquidityRaw);
 
   return {
     symbol: reserve.symbol,
@@ -155,6 +174,7 @@ async function loadMarket(client: K2ReadClient, reserve: K2ManifestReserve, prot
       `${reserve.symbol} variable borrow rate`
     )),
     utilizationBps,
+    supplierEarningsBps,
     ltvBps: configuration.ltvBps,
     liquidationThresholdBps: configuration.liquidationThresholdBps,
     liquidationBonusBps: configuration.liquidationBonusBps,
@@ -162,11 +182,10 @@ async function loadMarket(client: K2ReadClient, reserve: K2ManifestReserve, prot
     borrowCapWholeTokens: configuration.borrowCapWholeTokens,
     totalSuppliedRaw,
     totalBorrowedRaw,
-    availableLiquidityRaw,
-    liquidityIndexRay: unsignedInteger(
-      structField(reserveData, "liquidity_index", "liquidityIndex"),
-      `${reserve.symbol} liquidity index`
-    ),
+    availableCashRaw,
+    reserveDeficitRaw,
+    rateModelLiquidityRaw,
+    liquidityIndexRay,
     variableBorrowIndexRay,
     active: configuration.active,
     frozen: configuration.frozen,

@@ -19,8 +19,8 @@ function renderMarkets(markets: K2Market[]): void {
       market.symbol,
       `${market.supplyApyPercent.toFixed(3)}%`,
       `${market.borrowAprPercent.toFixed(3)}%`,
-      `${(market.utilizationBps / 100).toFixed(2)}%`,
-      fromRawAmount(market.availableLiquidityRaw, market.decimals)
+      market.utilizationBps === null ? "Unknown" : `${(market.utilizationBps / 100).toFixed(2)}%`,
+      market.availableCashRaw === null ? "Unknown" : fromRawAmount(market.availableCashRaw, market.decimals)
     ];
     row.replaceChildren(...values.map((value) => {
       const cell = document.createElement("td");

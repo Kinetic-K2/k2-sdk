@@ -29,6 +29,7 @@ export type K2RpcConfig = {
   rpcUrls: string[];
   networkPassphrase: string;
   sourceAccount?: string;
+  oracleContractId?: string;
 };
 
 export type K2Simulation = {
@@ -48,8 +49,8 @@ export class K2RpcError extends Error {
   readonly phase: "simulate" | "submit" | "confirm";
   readonly contractError: DecodedContractError | null;
 
-  constructor(phase: "simulate" | "submit" | "confirm", message: string, cause: unknown) {
-    const decoded = decodeContractError(cause);
+  constructor(phase: "simulate" | "submit" | "confirm", message: string, cause: unknown, contract: "router" | "oracle" = "router") {
+    const decoded = decodeContractError(cause, contract);
     super(decoded ? `${message} Contract error ${decoded.code} (${decoded.name}): ${decoded.meaning}` : message, { cause });
     this.name = "K2RpcError";
     this.phase = phase;
@@ -201,7 +202,8 @@ export async function readContract<T = unknown>(config: K2RpcConfig, spec: Sorob
     if (cause instanceof K2RpcError) {
       throw cause;
     }
-    throw new K2RpcError("simulate", `Could not read ${spec.contractId}.${spec.functionName}.`, cause);
+    throw new K2RpcError("simulate", `Could not read ${spec.contractId}.${spec.functionName}.`, cause,
+      spec.contractId === config.oracleContractId ? "oracle" : "router");
   }
 }
 
@@ -242,7 +244,8 @@ export async function simulate(
     if (cause instanceof K2RpcError) {
       throw cause;
     }
-    throw new K2RpcError("simulate", `Could not simulate ${spec.contractId}.${spec.functionName}.`, cause);
+    throw new K2RpcError("simulate", `Could not simulate ${spec.contractId}.${spec.functionName}.`, cause,
+      spec.contractId === config.oracleContractId ? "oracle" : "router");
   }
 }
 

@@ -44,6 +44,7 @@ export class K2Client {
     this.rpcConfig = {
       rpcUrls: config.rpcUrls ?? config.manifest.rpcUrls,
       networkPassphrase: config.manifest.networkPassphrase,
+      oracleContractId: config.manifest.contracts.oracle,
       ...(config.sourceAccount ? { sourceAccount: config.sourceAccount } : {})
     };
   }

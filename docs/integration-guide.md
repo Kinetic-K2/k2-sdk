@@ -34,8 +34,8 @@ for (const market of markets) {
     symbol: market.symbol,
     supplyApyPercent: market.supplyApyPercent,
     borrowAprPercent: market.borrowAprPercent,
-    utilizationPercent: market.utilizationBps / 100,
-    availableLiquidity: fromRawAmount(market.availableLiquidityRaw, market.decimals),
+    utilizationPercent: market.utilizationBps === null ? null : market.utilizationBps / 100,
+    availableCash: market.availableCashRaw === null ? null : fromRawAmount(market.availableCashRaw, market.decimals),
   });
 }
 ```
@@ -211,12 +211,13 @@ for (const reserve of position.reserves) {
     symbol: reserve.symbol,
     supplied: fromRawAmount(reserve.suppliedRaw, decimals),
     borrowed: fromRawAmount(reserve.borrowedRaw, decimals),
+    badDebt: reserve.badDebtRaw === null ? null : fromRawAmount(reserve.badDebtRaw, decimals),
     collateralEnabled: reserve.collateralEnabled,
   });
 }
 ```
 
-`healthFactor` is `null` when the account has no debt. Do not display `null` as zero. A zero health factor would imply a risky debt position, while `null` means no debt.
+Check `healthFactorStatus` for `noDebt`, `saturated` or `finite`. Only `finite` has a numeric `healthFactor`. Preserve zero as a real value.
 
 ## Claim rewards
 
@@ -266,7 +267,7 @@ if (preview.failed) {
 }
 ```
 
-`K2RpcError.phase` is `simulate`, `submit`, or `confirm`. `contractError` contains the router code, name, and meaning when the diagnostic text has a recognized code.
+`K2RpcError.phase` is `simulate`, `submit`, or `confirm`. `contractError` gives the code, name and meaning for recognized diagnostics. Direct reads and simulations against the manifest oracle use oracle codes. Other calls default to router codes. For a nested oracle failure, use `decodeContractError(error, "oracle")` after identifying the emitter.
 
 A nested token or oracle error can reuse a router number. Keep the failing contract ID in your support logs.
 

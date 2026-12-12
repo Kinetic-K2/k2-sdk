@@ -9,7 +9,7 @@ A reserve is one lending market for one underlying asset. Each reserve links fou
 - The debt token records variable-rate debt.
 - The router coordinates all user actions and risk checks.
 
-The public manifest is the reserve directory. The deployed router does not expose reserve enumeration.
+SDK `getMarkets()` lists the reserves in its manifest. The #150 router exposes `get_reserves_list()` for on-chain enumeration. Check the deployed revision before using it.
 
 ## aTokens
 
@@ -31,16 +31,16 @@ A borrow action mints non-transferable variable debt tokens. The current debt fo
 current debt = scaled debt × current variable borrow index ÷ RAY
 ```
 
-Do not call the debt token `balance()` or `total_supply()` views. Those views can enter a prohibited cross-contract call path. Use the two-step read in the SDK. See [Integration gotchas](gotchas.md#debt-token-reads).
+Individual balances round up to the next raw unit when the quotient has a remainder. Aggregate live debt rounds to the nearest raw unit. For direct `balance()` and `total_supply()` reads, the matching #150 debt token forwards its scaled total to the router through an authenticated callback. This avoids a circular read. See [Integration gotchas](gotchas.md#debt-token-reads) for the SDK’s indexed reads and older revisions.
 
-A repayment burns debt tokens. A repayment amount of `u128::MAX` means “repay all available debt.”
+Repayment first pays the selected reserve’s attributed, non-accruing principal. Only the remainder reduces live debt. A payment entirely applied to attributed principal burns no live shares. Use `u128::MAX` to request full repayment for that reserve.
 
 ## Collateral and borrowing power
 
 A supplied reserve can be enabled as collateral. K2 uses two risk limits:
 
 - **Loan-to-value (LTV)** sets the maximum normal borrowing power.
-- **Liquidation threshold** sets the collateral value at which liquidation starts.
+- **Liquidation threshold** determines how much of this reserve’s collateral value contributes to liquidation-adjusted collateral. The router compares the resulting account health factor with its configured liquidation cutoff.
 
 Both values use basis points. For example, `8000` means 80%.
 
@@ -50,12 +50,13 @@ The liquidation threshold is higher than LTV. This difference gives the account 
 
 The health factor compares liquidation-adjusted collateral with debt. It uses WAD precision, where `1e18` means `1.0`.
 
-- A health factor above `1.0` is above the liquidation boundary.
-- A health factor below `1.0` is eligible for liquidation.
-- A withdrawal or borrow can reduce the health factor.
-- An account with no debt has no finite health factor. The SDK returns `null` for this state.
+Read `healthFactorStatus` from `getPosition`:
 
-The router can represent the no-debt state with `u128::MAX`. The SDK also checks total debt, because it is the direct state invariant.
+- `noDebt`: zero base-valued debt (`total_debt_base == 0`). Health is `null`. A small raw obligation can still exist.
+- `saturated`: positive base-valued debt with `health_factor == u128::MAX`. Health is `null`.
+- `finite`: positive base-valued debt with a finite health factor. Zero is a valid value.
+
+Compare the router’s raw WAD `health_factor` with `get_hf_liquidation_threshold()`. The setter accepts 1.0–1.2 WAD and reads enforce a minimum of 1.0 WAD. The liquidation health check requires a value strictly below the configured threshold. At a 1.2 cutoff, 1.1 is below the boundary and 1.2 is on it.
 
 ## Rates and indices
 

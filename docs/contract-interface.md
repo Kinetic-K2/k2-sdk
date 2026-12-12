@@ -1,6 +1,6 @@
 # K2 router contract interface
 
-This document describes the deployed K2 mainnet router. Soroban clients pass arguments in the listed order. Amounts use the underlying token's smallest units unless a table says otherwise.
+This reference follows K2 contracts `da536c59` (#150). Check the deployed revision before use. Soroban clients pass arguments in the listed order. Amounts use the underlying token’s smallest units unless stated otherwise.
 
 Router contract: `CCTUJZLYFAW7ZNQD2SXMUZIHBUUJJICYRKWLZJ6SK6TGNAWNXOJIV6J7`
 
@@ -59,11 +59,14 @@ set_user_use_reserve_as_coll(
 
 A supply or repay can require a token `approve` call before the router call. The SDK adds that step when the current allowance is too low.
 
+Supply credits aTokens. To enable collateral, explicitly call `set_user_use_reserve_as_coll(user, asset, true)` through `planSetCollateral` and refresh the configuration bit. Receiving aTokens does not opt the recipient in.
+
 ## Read methods
 
 ```rust
 get_user_account_data(user: Address)
     -> Result<UserAccountData, KineticRouterError>
+get_reserves_list() -> Vec<Address>
 get_reserve_data(asset: Address)
     -> Result<ReserveData, KineticRouterError>
 get_current_reserve_data(asset: Address)
@@ -73,12 +76,17 @@ get_current_liquidity_index(asset: Address)
 get_current_var_borrow_idx(asset: Address)
     -> Result<u128, KineticRouterError>
 get_user_configuration(user: Address) -> UserConfiguration
+get_reserve_deficit(asset: Address) -> u128
+get_reserve_bad_debt(asset: Address) -> u128
+get_user_bad_debts(user: Address) -> Map<Address, u128>
 is_paused() -> bool
 get_protocol_reserves(asset: Address)
     -> Result<u128, KineticRouterError>
 ```
 
-`get_reserves_list` exists only in native test builds. The deployed WASM does not export it. Enumerate reserves from the [mainnet manifest](https://app.k2lend.com/k2-mainnet-manifest.json).
+Read custody cash with `balance(aToken)` on the underlying token. `get_reserve_deficit` reports missing backing. `get_reserve_bad_debt` aggregates attributed principal across users. `get_user_bad_debts` maps underlying addresses to unpaid, non-accruing principal, including reserves with a clear borrow bit. `getPosition` returns `badDebtRaw` alongside indexed `borrowedRaw` for each manifest reserve. The router already includes attributed principal in account debt. Adding it again would double-count it.
+
+The #150 router (`da536c59`) exposes `get_reserves_list()` to enumerate reserve addresses. Check the deployed router revision and its exported interface before relying on this view. SDK `getMarkets()` iterates the configured manifest, so its coverage depends on the manifest version. Compare the [mainnet manifest](https://app.k2lend.com/k2-mainnet-manifest.json) with the router list when checking coverage.
 
 ## `UserAccountData`
 
@@ -89,9 +97,9 @@ get_protocol_reserves(asset: Address)
 | `available_borrows_base` | `u128` | Base currency, WAD |
 | `current_liquidation_threshold` | `u128` | Basis points |
 | `ltv` | `u128` | Basis points |
-| `health_factor` | `u128` | WAD; `u128::MAX` means no debt |
+| `health_factor` | `u128` | WAD; interpret `u128::MAX` with `total_debt_base` |
 
-The SDK returns USD-named number fields for the current base currency. It returns `healthFactor: null` when total debt is zero.
+`getPosition` returns `healthFactorStatus: "noDebt"` for zero base-valued debt (`total_debt_base == 0`) and `"saturated"` for `u128::MAX` with positive base-valued debt. Both have `healthFactor: null`. A finite value, including zero, has status `"finite"`. Small raw obligations can round down to zero during valuation. Check the selected reserve’s `borrowedRaw` and `badDebtRaw` before simulating repayment.
 
 ## `ReserveData`
 
@@ -137,7 +145,7 @@ Use `get_current_reserve_data` for live market rates and indices. Use `get_reser
 
 ## Router errors
 
-The router error enum has assigned values from 1 through 58. Five values are unassigned and remain reserved.
+Router codes through 77 include unassigned slots and one reserved legacy value. The SDK labels these slots `Reserved` and returns `null` for unknown codes.
 
 | Code | Name | Meaning |
 | ---: | --- | --- |
@@ -199,8 +207,27 @@ The router error enum has assigned values from 1 through 58. Five values are una
 | 56 | `CannotDeactivateActiveReserve` | Balances or debt prevent deactivation. |
 | 57 | `ArchivedInterestRateParams` | The selected rate parameters are archived. |
 | 58 | `SameAssetPositionNotEnabled` | Same-asset collateral and debt are disabled. |
+| 59 | `StrategyCheckpointRequired` | The strategy needs a checkpoint. |
+| 60 | `StrategyHistoryUnavailable` | The required strategy history is unavailable. |
+| 61 | `MaxUserReservesExceeded` | The account would exceed its reserve limit. |
+| 62 | `Reserved` | Legacy router code reserved for ReentrancyDetected. |
+| 63 | `RecipientIsAToken` | The recipient is the aToken contract. |
+| 64 | `RecipientIsDebtToken` | The recipient is the debt token contract. |
+| 65 | `RepayWouldLeaveDust` | Repayment would leave debt below the minimum. |
+| 66 | `DebtTokenBurnFailed` | The debt token burn failed. |
+| 67 | `MaxReservesReached` | The router reached its reserve limit. |
+| 68 | `CannotDropActiveReserve` | The reserve is still active. |
+| 69 | `LiquidationWouldLeaveDust` | Liquidation would leave debt below the minimum. |
+| 70 | `InvalidAssetPair` | The asset pair is invalid. |
+| 71 | `InvalidInterestRateMode` | The interest rate mode is unsupported. |
+| 72 | `SwapCallFailed` | The swap invocation failed. |
+| 73 | `InvalidSwapParams` | The swap parameters are invalid. |
+| 74 | `BorrowWouldLeaveDust` | Borrowing would leave debt below the minimum. |
+| 75 | `Reserved` | No KineticRouterError variant is assigned to this code. |
+| 76 | `DexFactoryLookupFailed` | The exchange factory lookup failed. |
+| 77 | `SwapFeeExceedsOutput` | The swap fee exceeds the output. |
 
-A nested token or oracle contract can use the same numeric code for a different error. Use the failing contract ID and diagnostic events when you decode advanced calls.
+`decodeContractError(error)` defaults to the router. Use `decodeContractError(error, "oracle")` for oracle failures: 21 means `SourceCallFailed` and 22 means `RatioPolicyViolation`. Direct SDK reads and simulations use the manifest oracle address. For nested calls, identify the failing contract from diagnostics before decoding its code.
 
 ## Events
 
@@ -211,9 +238,14 @@ A nested token or oracle contract can use the same numeric code for a different 
 | `BorrowEvent` | `reserve`, `user`, `on_behalf_of`, `amount`, `borrow_rate_mode`, `borrow_rate`, `referral_code` |
 | `RepayEvent` | `reserve`, `user`, `repayer`, `amount`, `use_a_tokens` |
 | `LiquidationCallEvent` | `collateral_asset`, `debt_asset`, `user`, `debt_to_cover`, `liquidated_collateral_amount`, `liquidator`, `receive_a_token`, `protocol_fee`, `liquidator_collateral` |
-| `ReserveDataUpdatedEvent` | `reserve`, `liquidity_rate`, `stable_borrow_rate`, `variable_borrow_rate`, `liquidity_index`, `variable_borrow_index` |
+| `(coll, user, asset)` | Boolean collateral state |
+| SEP-41 aToken and debt-token receipts | `{amount, scaled_amount}`: underlying units and scaled shares |
+| `(swap_coll, event)` | `user`, `from_asset`, `to_asset`, `amount_swapped`, `amount_supplied`, `protocol_fee` |
+| `(rates, asset)` | Tuple: liquidity rate, variable borrow rate, liquidity index, variable borrow index |
+| `(deficit, bad_debt)` | Tuple: user, collateral asset, debt asset, unpaid principal, remaining reserve deficit |
+| `(deficit, debt_paid)` | Tuple: user, asset, principal paid, remaining reserve deficit |
 
-Token amounts in events use smallest units. Rates and indices in `BorrowEvent` and `ReserveDataUpdatedEvent` use RAY.
+Rates and indices use RAY. Use the emitter and topics to select the payload. Reconcile principal and reserve deficit independently with their getters.
 
 ## Advanced interfaces
 
@@ -229,8 +261,10 @@ liquidation_call(
     user: Address,
     debt_to_cover: u128,
     _receive_a_token: bool,
-) -> Result<(), KineticRouterError>
+) -> Result<LiquidationSettlement, KineticRouterError>
 ```
+
+`LiquidationSettlement` contains four `u128` values: `debt_to_cover` (raw debt paid), `debt_value_base` (quota charge in WAD), `collateral_amount` (raw collateral including fees) and `bonus_amount` (nonnegative excess collateral value in WAD).
 
 The liquidator repays debt and receives collateral in one call. The target account must be below the configured liquidation health factor. The router enforces close-factor, price, liquidity, and reserve-access checks.
 

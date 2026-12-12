@@ -12,11 +12,13 @@ export type K2Position = {
     ltvBps: number;
     liquidationThresholdBps: number;
     healthFactor: number | null;
+    healthFactorStatus: "noDebt" | "saturated" | "finite";
   };
   reserves: Array<{
     symbol: string;
     suppliedRaw: bigint;
     borrowedRaw: bigint;
+    badDebtRaw: bigint | null;
     collateralEnabled: boolean;
   }>;
 };
@@ -50,6 +52,7 @@ async function reservePosition(
   client: K2ReadClient,
   reserve: K2ManifestReserve,
   account: string,
+  badDebtRaw: bigint | null,
   userConfiguration: bigint
 ): Promise<K2Position["reserves"][number]> {
   const reserveData = await client.read<Record<string, unknown>>(spec(
@@ -85,16 +88,22 @@ async function reservePosition(
     symbol: reserve.symbol,
     suppliedRaw: readUnsigned(supplied, `${reserve.symbol} supplied balance`),
     borrowedRaw: readUnsigned(borrowed, `${reserve.symbol} borrowed balance`),
+    badDebtRaw,
     collateralEnabled: ((userConfiguration >> BigInt(reserveId * 2)) & 1n) === 1n
   };
 }
 
 export async function getPosition(client: K2ReadClient, account: string): Promise<K2Position> {
   const addressArg = [{ type: "address", value: account }] as SorobanInvokeSpec["args"];
-  const [rawAccountData, rawConfiguration] = await Promise.all([
+  const [rawAccountData, rawConfiguration, badDebts] = await Promise.all([
     client.read<Record<string, unknown>>(spec(client, client.manifest.contracts.router, "get_user_account_data", addressArg)),
-    client.read(spec(client, client.manifest.contracts.router, "get_user_configuration", addressArg))
+    client.read(spec(client, client.manifest.contracts.router, "get_user_configuration", addressArg)),
+    client.read(spec(client, client.manifest.contracts.router, "get_user_bad_debts", addressArg)).catch(() => null)
   ]);
+  if (badDebts != null && !(badDebts instanceof Map) &&
+      (typeof badDebts !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(badDebts)))) {
+    throw new K2ConfigError("Invalid user bad debt map.");
+  }
   const totalCollateral = readUnsigned(
     structField(rawAccountData, "total_collateral_base", "totalCollateralBase"),
     "Total collateral"
@@ -116,10 +125,21 @@ export async function getPosition(client: K2ReadClient, account: string): Promis
         structField(rawAccountData, "current_liquidation_threshold", "currentLiquidationThreshold"),
         "Liquidation threshold"
       )),
-      healthFactor: totalDebt === 0n || healthFactor >= U128_MAX ? null : wadToNumber(healthFactor)
+      healthFactor: totalDebt === 0n || healthFactor === U128_MAX ? null : wadToNumber(healthFactor),
+      healthFactorStatus: totalDebt === 0n ? "noDebt" : healthFactor === U128_MAX ? "saturated" : "finite"
     },
     reserves: await Promise.all(
-      client.manifest.reserves.map((reserve) => reservePosition(client, reserve, account, userConfiguration))
+      client.manifest.reserves.map((reserve) => {
+        const asset = reserve.underlying;
+        let badDebtRaw: bigint | null = null;
+        if (badDebts != null) {
+          const present = badDebts instanceof Map ? badDebts.has(asset) : Object.hasOwn(badDebts, asset);
+          const principal = badDebts instanceof Map ? badDebts.get(asset) : (badDebts as Record<string, unknown>)[asset];
+          if (!present) badDebtRaw = 0n;
+          else if (principal != null) badDebtRaw = readUnsigned(principal, `${reserve.symbol} bad debt`);
+        }
+        return reservePosition(client, reserve, account, badDebtRaw, userConfiguration);
+      })
     )
   };
 }
