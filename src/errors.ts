@@ -61,7 +61,49 @@ export const KINETIC_ERRORS: Record<number, KineticErrorInfo> = {
   55: { name: "Reserved", meaning: "No KineticRouterError variant is assigned to this code." },
   56: { name: "CannotDeactivateActiveReserve", meaning: "The reserve cannot be deactivated while balances or debt remain." },
   57: { name: "ArchivedInterestRateParams", meaning: "The selected interest-rate parameters are archived." },
-  58: { name: "SameAssetPositionNotEnabled", meaning: "The reserve does not allow the same asset as collateral and debt." }
+  58: { name: "SameAssetPositionNotEnabled", meaning: "The reserve does not allow the same asset as collateral and debt." },
+  59: { name: "StrategyCheckpointRequired", meaning: "The strategy needs a checkpoint." },
+  60: { name: "StrategyHistoryUnavailable", meaning: "The required strategy history is unavailable." },
+  61: { name: "MaxUserReservesExceeded", meaning: "The account would exceed its reserve limit." },
+  62: { name: "Reserved", meaning: "Legacy router code reserved for ReentrancyDetected." },
+  63: { name: "RecipientIsAToken", meaning: "The recipient is the aToken contract." },
+  64: { name: "RecipientIsDebtToken", meaning: "The recipient is the debt token contract." },
+  65: { name: "RepayWouldLeaveDust", meaning: "Repayment would leave debt below the minimum." },
+  66: { name: "DebtTokenBurnFailed", meaning: "The debt token burn failed." },
+  67: { name: "MaxReservesReached", meaning: "The router reached its reserve limit." },
+  68: { name: "CannotDropActiveReserve", meaning: "The reserve is still active." },
+  69: { name: "LiquidationWouldLeaveDust", meaning: "Liquidation would leave debt below the minimum." },
+  70: { name: "InvalidAssetPair", meaning: "The asset pair is invalid." },
+  71: { name: "InvalidInterestRateMode", meaning: "The interest rate mode is unsupported." },
+  72: { name: "SwapCallFailed", meaning: "The swap invocation failed." },
+  73: { name: "InvalidSwapParams", meaning: "The swap parameters are invalid." },
+  74: { name: "BorrowWouldLeaveDust", meaning: "Borrowing would leave debt below the minimum." },
+  75: { name: "Reserved", meaning: "No KineticRouterError variant is assigned to this code." },
+  76: { name: "DexFactoryLookupFailed", meaning: "The exchange factory lookup failed." },
+  77: { name: "SwapFeeExceedsOutput", meaning: "The swap fee exceeds the output." }
+};
+
+const ORACLE_ERRORS: Record<number, KineticErrorInfo> = {
+  1: { name: "AssetPriceNotFound", meaning: "The price is unavailable." },
+  2: { name: "PriceSourceNotSet", meaning: "No price source is configured." },
+  3: { name: "InvalidPriceSource", meaning: "The price source is invalid." },
+  4: { name: "PriceTooOld", meaning: "The price is stale." },
+  5: { name: "PriceHeartbeatExceeded", meaning: "The price exceeded its heartbeat interval." },
+  6: { name: "NotInitialized", meaning: "The oracle is uninitialized." },
+  7: { name: "AssetNotWhitelisted", meaning: "The asset is not permitted." },
+  8: { name: "AssetDisabled", meaning: "The asset is disabled." },
+  9: { name: "OracleQueryFailed", meaning: "The oracle query failed." },
+  10: { name: "InvalidCalculation", meaning: "The calculation is invalid." },
+  11: { name: "FallbackNotImplemented", meaning: "No fallback is implemented." },
+  12: { name: "AlreadyInitialized", meaning: "The oracle is already initialized." },
+  13: { name: "AssetAlreadyWhitelisted", meaning: "The asset is already permitted." },
+  14: { name: "Unauthorized", meaning: "The caller is unauthorized." },
+  15: { name: "PriceManipulationDetected", meaning: "The price failed the manipulation check." },
+  18: { name: "MathOverflow", meaning: "An oracle calculation overflowed." },
+  19: { name: "InvalidPrice", meaning: "The price is invalid." },
+  20: { name: "InvalidConfig", meaning: "The oracle configuration is invalid." },
+  21: { name: "SourceCallFailed", meaning: "The price source call failed." },
+  22: { name: "RatioPolicyViolation", meaning: "The price ratio violates policy." }
 };
 
 export type DecodedContractError = KineticErrorInfo & { code: number };
@@ -94,7 +136,7 @@ function errorText(value: unknown): string {
   }
 }
 
-export function decodeContractError(simulationOrTxError: unknown): DecodedContractError | null {
+export function decodeContractError(simulationOrTxError: unknown, contract: "router" | "oracle" = "router"): DecodedContractError | null {
   const text = errorText(simulationOrTxError);
   const match =
     text.match(/Error\(Contract,\s*#?(\d+)\)/i) ??
@@ -104,6 +146,6 @@ export function decodeContractError(simulationOrTxError: unknown): DecodedContra
     return null;
   }
   const code = Number(match[1]);
-  const info = KINETIC_ERRORS[code];
+  const info = (contract === "oracle" ? ORACLE_ERRORS : KINETIC_ERRORS)[code];
   return info ? { code, ...info } : null;
 }

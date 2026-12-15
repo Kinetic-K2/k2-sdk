@@ -2,21 +2,23 @@
 
 ## Debt-token reads
 
-Never call `debtToken.balance()` or `debtToken.total_supply()` for a live value.
+With matching #150 contracts, `debtToken.balance()` and `debtToken.total_supply()` forward the scaled total through an authenticated callback so the router can calculate the index without calling back into the active token. Older revisions that read the token again during index calculation can trigger Soroban’s re-entry rejection.
 
-Those methods can call the router for a current borrow index. The router can then read the same debt token while the first debt-token call is active. Soroban rejects this re-entry.
+Individual live balances round up, while aggregate live debt rounds to the nearest raw unit. Summing individual balances can therefore differ from the aggregate.
 
 Use this two-step sequence for one account:
 
 1. Call `router.get_current_var_borrow_idx(asset)`.
 2. Call `debtToken.balance_of_with_index(user, index)`.
 
-Use this sequence for total debt:
+Use this sequence for aggregate live debt:
 
 1. Call `router.get_current_var_borrow_idx(asset)`.
 2. Call `debtToken.total_supply_with_index(index)`.
 
-`getPosition` and `getMarkets` use these sequences.
+`getPosition` uses the account sequence. `getMarkets` takes the current variable borrow index from `get_current_reserve_data` for the aggregate read.
+
+For repayment, also read `badDebtRaw`. The router pays attributed principal first. A payment that only covers attributed principal burns no live shares.
 
 ## Caps use whole tokens
 

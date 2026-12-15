@@ -9,14 +9,15 @@ const client = K2Client.mainnet({ sourceAccount: account });
 const position = await client.getPosition(account);
 console.log("Account data", position.accountData);
 
-let hasPosition = false;
+let hasPosition = position.accountData.healthFactorStatus !== "noDebt";
 for (const reserve of position.reserves) {
   const decimals = client.manifest.reserves.find((item) => item.symbol === reserve.symbol)!.decimals;
-  hasPosition ||= reserve.suppliedRaw > 0n || reserve.borrowedRaw > 0n;
+  hasPosition ||= reserve.suppliedRaw > 0n || reserve.borrowedRaw > 0n || reserve.badDebtRaw !== 0n;
   console.log({
     symbol: reserve.symbol,
     supplied: fromRawAmount(reserve.suppliedRaw, decimals),
     borrowed: fromRawAmount(reserve.borrowedRaw, decimals),
+    badDebt: reserve.badDebtRaw === null ? null : fromRawAmount(reserve.badDebtRaw, decimals),
     collateralEnabled: reserve.collateralEnabled
   });
 }

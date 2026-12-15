@@ -46,6 +46,14 @@ const raw = toRawAmount("1.2345678", 7);
 
 The parser rejects more fractional digits than the token supports. Do not round a financial amount without explicit user approval.
 
+## Custody and rate calculations
+
+`availableCashRaw` is the underlying balance held at the aToken. `reserveDeficitRaw` comes from `get_reserve_deficit(asset)`. With cash 80, deficit 10, supply 120 and indexed debt 50, custody cash stays 80. `rateModelLiquidityRaw` is `max(supply − debt − deficit, 0)` = 60. `utilizationBps` is debt divided by debt plus rate liquidity (4,545 bps). `supplierEarningsBps` uses `min(debt, supply) / supply` (4,167 bps). A zero denominator gives zero. Both ratios round to the nearest basis point.
+
+The SDK floors scaled supply times the current index divided by RAY for nominal `totalSuppliedRaw`. Rate calculations round that product to the nearest raw unit. Collateral valuation can reflect a deficit. In a live shortfall, a maximum withdrawal can pay only the user’s pro rata share of cash. Simulate the exact withdrawal before quoting a payout.
+
+Missing cash, deficit or user principal observations yield `null`. Missing deficit also leaves rate liquidity and utilization unknown. An observed empty `get_user_bad_debts(user)` map means zero attributed principal. `badDebtRaw` and indexed live `borrowedRaw` use each reserve’s token scale.
+
 ## RAY rates
 
 Wrong:
@@ -85,6 +93,8 @@ const debtUsd = wadToNumber(totalDebtBase);
 ```
 
 The SDK applies this conversion in `getPosition`.
+
+Check `healthFactorStatus` before displaying health. `noDebt` means zero base-valued debt (`total_debt_base == 0`). A positive raw balance worth less than one base unit can floor to zero. With positive base-valued debt, `u128::MAX` means `saturated`. Both statuses return a null numeric health factor. Preserve a finite health factor of zero.
 
 ## Basis points
 

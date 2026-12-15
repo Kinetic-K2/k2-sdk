@@ -1,4 +1,4 @@
-// WARNING: --submit signs transactions and moves real K2 mainnet funds.
+import { simulateRepayment } from "./repayment.js";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { Keypair, Transaction } from "@stellar/stellar-sdk";
@@ -47,17 +47,15 @@ if (borrowPlan.requiresTrustline) {
 await printSimulation("Borrow", borrowPlan);
 
 if (!submit) {
-  const position = await client.getPosition(account);
-  console.log("Current position", position.accountData);
-  if (position.accountData.totalDebtUsd === 0) {
-    console.log(`This account has no debt, so the repay simulation below fails with NoDebtOfRequestedType.`);
-  }
-  const repayPlan = await client.planRepay({ account, asset, amount: "max" });
-  await printSimulation("Repay", repayPlan);
+  await simulateRepayment(() => client.getPosition(account), asset, async () => {
+    const repayPlan = await client.planRepay({ account, asset, amount: "max" });
+    await printSimulation("Repay", repayPlan);
+  });
   console.log("SIMULATE-ONLY complete. Add --submit only when you intend to move real mainnet funds.");
   process.exit(0);
 }
 
+console.warn("WARNING: --submit signs transactions and moves real K2 mainnet funds.");
 if (borrowPlan.requiresTrustline) {
   throw new Error(`Create the ${asset} trustline in your wallet before --submit.`);
 }

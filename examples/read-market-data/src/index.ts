@@ -8,10 +8,10 @@ for (const market of markets) {
     symbol: market.symbol,
     supplyApyPercent: market.supplyApyPercent.toFixed(4),
     borrowAprPercent: market.borrowAprPercent.toFixed(4),
-    utilizationPercent: (market.utilizationBps / 100).toFixed(2),
+    utilizationPercent: market.utilizationBps === null ? null : (market.utilizationBps / 100).toFixed(2),
     supplyCapWholeTokens: market.supplyCapWholeTokens.toString(),
     borrowCapWholeTokens: market.borrowCapWholeTokens.toString(),
     tvlTokens: fromRawAmount(market.totalSuppliedRaw, market.decimals),
-    availableLiquidityTokens: fromRawAmount(market.availableLiquidityRaw, market.decimals)
+    availableCashTokens: market.availableCashRaw === null ? null : fromRawAmount(market.availableCashRaw, market.decimals)
   });
 }
